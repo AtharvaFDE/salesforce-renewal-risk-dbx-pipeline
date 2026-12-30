@@ -28,7 +28,7 @@ variables:
     default: lfc_salesforce_ingestion_event_log
   salesforce_connection:
     description: Unity Catalog connection object for Salesforce.
-    default: salesforce_renewal_risk_conn
+    default: salesforces_renewal_risk_conn
   sql_warehouse_id:
     description: SQL warehouse ID used by the decoupled environment bootstrap job and pre-deploy setup script.
     default: 0accf9be366c26e4
