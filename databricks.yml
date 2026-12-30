@@ -38,7 +38,7 @@ targets:
     mode: development
     default: true
     variables:
-      catalog: renewal_risk_lakehouse
+      catalog: renewal_risk_lakehouse 
       raw_schema: raw_sfdc_dev
       pipeline_schema: renewal_risk_dev
       event_schema: pipeline_events
