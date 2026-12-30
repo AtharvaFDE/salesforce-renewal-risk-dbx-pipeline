@@ -974,8 +974,250 @@ resources:
 
 
 
-Salesforce Credentails
 
-Username :-  atharvadeshmukh8012.47540acdc201@agentforce.com
+In a Databricks Oen related to Data Injection Part Now  Just View it 
 
-Password :- Atharva9860866
+
+Next Step 
+
+We will Move towards CI/CD Part of a Project in dev environment...
+
+
+name: Databricks Bundle
+
+on:
+  push:
+    branches:
+      - dev
+
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-dev:
+    name: Deploy Dev Bundle
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    environment: dev
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - name: Checkout dev branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Check Databricks authentication inputs
+        run: |
+          test -n "$DATABRICKS_HOST"
+          test -n "$DATABRICKS_TOKEN"
+
+      - name: Bootstrap Unity Catalog objects
+        run: python3 scripts/bootstrap_unity_catalog.py
+
+      - name: Validate dev bundle
+        run: databricks bundle validate --target dev
+
+      - name: Deploy dev bundle
+        run: databricks bundle deploy --target dev
+
+  deploy-prod:
+    name: Deploy Prod Bundle
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.base.ref == 'main'
+    environment: prod
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Check Databricks authentication inputs
+        run: |
+          test -n "$DATABRICKS_HOST"
+          test -n "$DATABRICKS_TOKEN"
+
+      - name: Bootstrap Unity Catalog objects
+        run: python3 scripts/bootstrap_unity_catalog.py
+
+      - name: Validate prod bundle
+        run: databricks bundle validate --target prod
+
+      - name: Deploy prod bundle
+        run: databricks bundle deploy --target prod
+
+
+
+In short: Whenever you push code to dev, GitHub Actions validates and deploys your Development Databricks Bundle. When your dev → main pull request is merged, it validates and deploys the Production Bundle.
+
+One technical note: Your bootstrap script must know which target it is preparing. Make sure it uses the correct dev/prod catalog and schema settings, rather than accidentally creating development objects during production deployment. Also, test -n checks only that credentials exist, not that Databricks authentication succeeds.
+
+
+
+Here you need to congiure databricks host and access token in a github repo of this project 
+
+Databricks_Host :- https://dbc-c75569df-547e.cloud.databricks.com/ ( Url on which your databricks is running )
+
+Databricks_Access_Token :- dapi09a058cba48a0217076a4fb919c9b038 ( Which is Present in Databricks Acount Settings ----> Developer ----> Access Token ----> Create New token and allowing access to all-api by selecting this option and create it and add this two in github repo ----> setting -----> secrets & variables ----> actions inside and "Repository secrets ")
+
+then refer a bootstrap unity catalog.py file  which is present in scripts folder 
+
+
+Note:- 
+
+Salesforces Connection name present in Databricks should be same in code also 
+
+and sql_warehouse_id should add from Sql Warehouse only present in databricks 
+
+we can use same warehouse for multiple projects remember it.....
+
+
+
+Next Step 
+
+You can Verify the in Actions of git hub repo whether it is successfull or not and in Workspace bundle also and in jobs and Pipelines also 
+
+
+in job & Pipelines 
+
+There is IFC_salesforce_ingestion_dev pipeline when we run it at that we would be able to see all the changes there tables , performances....
+
+
+For the First Time we have run this Pipeline for again second time after some hour we run it again then what will happen
+
+
+The Data of account and its child data files will be picked now along with the newer ones also 
+
+so basically it will be the incremental loading...
+
+after that when you run the pipeline whole graph will appear there....
+
+
+Incremental Load is a data ingestion technique that loads only new or modified records since the previous load, instead of loading the entire dataset every time.
+
+
+
+Now we will Implement next step 
+
+( Visual Data Prep )
+
+Using a Prompt Enginerring
+
+
+Visual Data Prep in Databricks is a no-code/low-code interface that allows data engineers to clean, transform, filter, join, and prepare datasets using a visual interface instead of writing all transformations manually in SQL or PySpark.
+Common operations
+- Filter rows
+- Select or remove columns
+- Handle NULL values
+- Join datasets
+- Group and aggregate data
+- Rename columns
+- Change data types
+- Create calculated columns
+
+
+
+Now Next Step Important 
+
+Just Connect Databricks in Settings Git Acccount with it so that whenver the changes happens it gets reflected in a databricks also 
+
+in Account Seetings do it and then in bundle add that git folder and url of repo
+
+
+
+First in a Visual Data Prep Click on 
+
+Three Dot and click on Move and point out the designer files and click on done option there
+
+
+Through Prompt Enginerring we have to create it which is already present in a
+
+05_lakeflow_ui_build.md 
+
+implement it step wise there in a visual data prep and run that visual data prep for Salesforce Renewal Risk Lakehouse Data platform
+
+
+( Important ) 
+
+Now There Should be another Third Pipeline which should be our main pipeline 
+
+when we trigger thise third pipeline then
+
+first that injection pipeline should run and then 
+Second that Visual Data Prep diagram should run 
+
+
+renewal_risk_visual_job.yml file 
+
+
+When you run that file the designer file which is not present in designer folder will be available in a github in that folder
+
+
+
+Important Website For ETL Pipelines part used daily life of Data Engineer
+
+https://www.prophecy.ai/
+
+
+Next Step 
+
+For Genie Agents Add this Step 
+
+gold_account_renewal_risk
+
+Grain: one row per account.
+
+Purpose: canonical account-level renewal risk facts, score, band, and action.
+
+Use for: account-level questions, risk explanations, driver analysis.
+
+
+gold_csm_priority_queue
+
+Grain: one row per actionable account.
+
+Purpose: pre-filtered operational queue for CSM follow-up.
+
+Use for: "what should we work on first", weekly action list, escalations.
+
+
+gold_account_360_summary
+
+Grain: one row per account.
+
+Purpose: compact human-readable account summary plus key numeric fields.
+
+Use for: executive summaries, briefing questions, account context.
+
+
+ai_account_briefing_documents
+
+Grain: one document per account.
+
+Purpose: text-first account briefing context for natural-language answers.
+
+
+Cube.dev
+
+Another Power BI Tool
+
