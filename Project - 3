@@ -1,0 +1,981 @@
+Project - 3 
+
+Project - 3 : Agentic Salesforce Renewal Risk Lakehouse Data Platform
+
+Tech Stack - Databricks Lakehouse Platform, Databricks Serverless Compute, SQL Warehouse Compute, Lakeflow Connect, Lakeflow Visual Designer, Databricks Asset Bundles, Databricks Workflows, Unity Catalog, Delta Lake, Salesforce CRM, Salesforce CLI, Databricks Genie Agent, GitHub, GitHub Actions, Databricks CLI, Python, SQL
+
+Description - Built a production-style Salesforce renewal risk lakehouse on Databricks with incremental Salesforce ingestion, governed Unity Catalog data assets, Lakeflow Visual Data Prep transformations, environment-specific dev and prod deployments, automated CI/CD using Databricks Asset Bundles, and curated gold-layer data products for renewal risk scoring, CSM prioritization, account 360 analysis, and AI-ready account briefing. The platform also includes Genie-powered conversational analytics for exploring customer health, pipeline exposure, support risk, product usage trends, renewal priorities, and account-level business recommendations.
+
+
+
+What is Salesforce?
+Salesforce is a cloud-based Customer Relationship Management (CRM) platform used by businesses to manage customers, sales, marketing, customer support, and business operations.
+
+
+
+5. What is Salesforce CLI?
+Salesforce CLI (sf) is a command-line tool that allows developers to interact with Salesforce environments.
+
+You can use it to:
+- Authenticate Salesforce accounts.
+- Execute SOQL queries.
+- Retrieve Salesforce metadata.
+- Deploy Salesforce metadata.
+- Manage Salesforce projects.
+- Access Salesforce data from terminal commands.
+
+
+
+
+Step 1 
+
+Create a Developer Account on a Salesforce Side 
+So Based on a Salesforce CLI We will inject the Data in the Different Database
+
+reading the Data from the salesforce  in the incremental form and then putting that data in a bronze layer 
+
+
+We are Cleaning and standarize the data in Bronze we 
+are populatting the data in a Gold Layer 
+So we are not using or persistng the Silver layer there 
+
+
+Use Python Environment There 
+
+> python -m venv .venv
+
+Activate the python env
+
+> .venv\Scripts\activate
+
+It Becomes Like this 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>
+
+
+Now Create a Github Repo there and Clone it 
+
+> git clone https://github.com/AtharvaFDE/salesforce-renewal-risk-dbx-pipeline.git
+
+> git branch ( to see the on which we are currently right now )
+
+> git checkout -b dev ( To create a New Branch )
+
+
+Setup a Salesforce Developer Account Present in Docs 
+
+> 03_salesforce_setup.md
+
+
+If you want to inject the data in a Salesforce you can do that salesforce Provides that feature we can insert the data in bulk format for example if you have data in csv format....
+
+Salesforce Setup 
+
+Open https://developer.salesforce.com/signup.
+Create a free Developer Edition account.
+Verify your email.
+Log in to Salesforce Lightning.
+Open Setup.
+In Quick Find, search for Company Information.
+Confirm the org is Developer Edition.
+
+First after Login to go tio accounts 
+
+on left side square dot are ther click on it and search accounts there 
+
+and click on setup present on right side in setting icon and click on account setups 
+
+there in tabs you will have a option of a Object Manager 
+
+where Different standard  Objects are Present
+
+> You can use that stāndard Objects or you can create 
+  Custom and Add in it....
+
+
+and Note or remember that 
+
+in Data Modells When There is a  __c It is a Custom fields or custom object created by a user....
+
+
+Important fields:
+
+Id
+AccountNumber
+Name
+Industry
+Type
+Rating
+AnnualRevenue
+NumberOfEmployees
+BillingCountry
+BillingState
+Website
+Customer_Segment__c
+ARR__c
+Renewal_Date__c
+
+
+
+To View a Object information and tings related to it click on it to open 
+
+currently i have open account objects from a salesforce UI 
+
+The Following Setup and Images Provided in a Docs Files....
+
+First we will create a custom objects and that things we will take care for command cli of a salesforce aswell
+
+
+if you want to create a custom fields you want to define properly in code of xml format for it 
+
+Example :- 
+
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ARR__c</fullName>
+    <description>Annual recurring revenue used for renewal risk prioritization.</description>
+    <label>ARR</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Number</type>
+</CustomField>
+
+
+so there is a folder reagdring the salesforce/
+
+where it is related to custom fields and setup....
+and data folder is present about a csv data which is present....
+
+and it has sfdx-project.json which has a project level
+metadata information  and used by a salesforce cli....
+
+to install a salesforce cli using a command prompt 
+
+Install Salesforce CLI from:
+
+https://developer.salesforce.com/tools/salesforcecli
+
+Confirm the installation:
+
+sf --version
+
+After installation we need to connect our terminal to our salesforce acccount....
+
+if windows dosnot reconize it then point the salesforce sf bin folder folder and and add path in environment variables under user variables (Path ---> New  ---> C:\Program Files\sf\bin )
+
+Then Run Command
+
+> sf --version 
+
+you will get 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf --version
+@salesforce/cli/2.162.7 win32-x64 node-v26.15.0
+
+
+4. Authenticate The Developer Org Connect with it 
+From this project folder:
+
+cd <your-local-path>/salesforce-renewal-risk-dbx-pipeline
+
+sf org login web --alias lakeflow-project --set-default
+
+
+then after one screen will come up and login it 
+
+and give access to it
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf org login web --alias lakeflow-project --set-default
+Successfully authorized atharvadeshmukh8012.47540acdc201@agentforce.com with org ID 00DgK00000lwZrxUAE
+
+
+Confirm it by this command 
+
+Confirm the org:
+
+sf org display --target-org lakeflow-project
+
+Output 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf org display --target-org lakeflow-project
+
+Org Description
+┌──────────────────┬─────────────────────────────────────────────────────────────┐
+│ KEY              │ VALUE                                                       │
+├──────────────────┼─────────────────────────────────────────────────────────────┤
+│ Access Token     │ [REDACTED] Use 'sf org auth show-access-token' to view      │
+│ Alias            │ lakeflow-project                                            │
+│ Api Version      │ 68.0                                                        │
+│ Client Id        │ PlatformCLI                                                 │
+│ Connected Status │ Connected                                                   │
+│ Id               │ 00DgK00000lwZrxUAE                                          │
+│ Instance Url     │ https://orgfarm-2fc51dca48-dev-ed.develop.my.salesforce.com │
+│ Username         │ atharvadeshmukh8012.47540acdc201@agentforce.com             │
+└──────────────────┴─────────────────────────────────────────────────────────────┘
+
+Now Next Step to Need to deploy the Application and Create a Custom Fileds also regarding it 
+
+So it will Create a Custom Fields inside a Salesforce 
+
+Use this command to Deploy it 
+
+sf project deploy start \
+  --target-org lakeflow-project \
+  --source-dir salesforce/force-app
+
+
+Output :- 
+
+Atharva Deshmukh@LAPTOP-MPSVJ6V8 MINGW64 ~/Desktop/Data/Projects_data/salesforce-renewal-risk-dbx-pipeline (dev)
+$ sf project deploy start \
+  --target-org lakeflow-project \
+  --source-dir salesforce/force-app
+
+ ─────────────── Deploying Metadata ───────────────
+
+ Deploying v61.0 metadata to atharvadeshmukh8012.47540acdc201@agentforce.com using the v68.0 SOAP API.
+
+ ✔Preparing 407ms
+ ◯ Waiting for the org to respond - Skipped
+ ✔Deploying Metadata 2.74s
+   ▸ Components: 18/18 (100%)
+ ◯ Running Tests - Skipped
+ ◯ Updating Source Tracking - Skipped
+ ✔Done 0ms
+
+ Status: Succeeded
+ Deploy ID: 0AfgK00000gVxrdSAC
+ Target Org: atharvadeshmukh8012.47540acdc201@agentforce.com
+ Elapsed Time: 3.07s
+
+
+Deployed Source
+┌─────────┬────────────────────────────────────────┬───────────────┬─────────────────────────────────────────────────────────┐
+│ State   │ Name                                   │ Type          │ Path                                                    │
+├─────────┼────────────────────────────────────────┼───────────────┼─────────────────────────────────────────────────────────┤
+│ Created │ Account.ARR__c                         │ CustomField   │ salesforce\force-app\main\default\objects\Account\field │
+│         │                                        │               │ s\ARR__c.field-meta.xml                                 │
+│ Created │ Account.Customer_Segment__c            │ CustomField   │ salesforce\force-app\main\default\objects\Account\field │
+│         │                                        │               │ s\Customer_Segment__c.field-meta.xml                    │
+│ Created │ Account.Renewal_Date__c                │ CustomField   │ salesforce\force-app\main\default\objects\Account\field │
+│         │                                        │               │ s\Renewal_Date__c.field-meta.xml                        │
+│ Created │ Case.Reported_Date__c                  │ CustomField   │ salesforce\force-app\main\default\objects\Case\fields\R │
+│         │                                        │               │ eported_Date__c.field-meta.xml                          │
+│ Created │ Case.Resolved_Date__c                  │ CustomField   │ salesforce\force-app\main\default\objects\Case\fields\R │
+│         │                                        │               │ esolved_Date__c.field-meta.xml                          │
+│ Created │ Case.SLA_Breached__c                   │ CustomField   │ salesforce\force-app\main\default\objects\Case\fields\S │
+│         │                                        │               │ LA_Breached__c.field-meta.xml                           │
+│ Created │ Contact.Is_Decision_Maker__c           │ CustomField   │ salesforce\force-app\main\default\objects\Contact\field │
+│         │                                        │               │ s\Is_Decision_Maker__c.field-meta.xml                   │
+│ Created │ Opportunity.Days_In_Stage__c           │ CustomField   │ salesforce\force-app\main\default\objects\Opportunity\f │
+│         │                                        │               │ ields\Days_In_Stage__c.field-meta.xml                   │
+│ Created │ Opportunity.Expansion_Candidate__c     │ CustomField   │ salesforce\force-app\main\default\objects\Opportunity\f │
+│         │                                        │               │ ields\Expansion_Candidate__c.field-meta.xml             │
+│ Created │ Opportunity.Renewal_Opportunity__c     │ CustomField   │ salesforce\force-app\main\default\objects\Opportunity\f │
+│         │                                        │               │ ields\Renewal_Opportunity__c.field-meta.xml             │
+│ Created │ Product_Usage__c.Account_Number__c     │ CustomField   │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\fields\Account_Number__c.field-meta.xml             │
+│ Created │ Product_Usage__c.Active_Users__c       │ CustomField   │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\fields\Active_Users__c.field-meta.xml               │
+│ Created │ Product_Usage__c.Api_Calls__c          │ CustomField   │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\fields\Api_Calls__c.field-meta.xml                  │
+│ Created │ Product_Usage__c.Failed_Api_Calls__c   │ CustomField   │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\fields\Failed_Api_Calls__c.field-meta.xml           │
+│ Created │ Product_Usage__c.Key_Feature_Events__c │ CustomField   │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\fields\Key_Feature_Events__c.field-meta.xml         │
+│ Created │ Product_Usage__c.Usage_Date__c         │ CustomField   │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\fields\Usage_Date__c.field-meta.xml                 │
+│ Created │ Product_Usage__c                       │ CustomObject  │ salesforce\force-app\main\default\objects\Product_Usage │
+│         │                                        │               │ __c\Product_Usage__c.object-meta.xml                    │
+│ Created │ Renewal_Risk_Data_Load                 │ PermissionSet │ salesforce\force-app\main\default\permissionsets\Renewa │
+│         │                                        │               │ l_Risk_Data_Load.permissionset-meta.xml                 │
+└─────────┴────────────────────────────────────────┴───────────────┴─────────────────────────────────────────────────────────
+
+
+Next Step 
+
+Permissions Set Part 
+
+We Just Need to Give the Right Permissions Set so later on databricks will use that lakehouse connect from a salesforce so that any user can understand and implement those things 
+
+
+Renewal_Risk_Data_Load.permissionset-meta.xml
+
+
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Grants access required to bulk load and read the renewal risk source objects.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.ARR__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Customer_Segment__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Renewal_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.Reported_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.Resolved_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.SLA_Breached__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Contact.Is_Decision_Maker__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Days_In_Stage__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Expansion_Candidate__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Renewal_Opportunity__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Renewal Risk Data Load</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Product_Usage__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>
+
+
+so use this command to assign this permission set
+
+Assign the permission set to the same user that will run the bulk import and Databricks Salesforce connection:
+
+sf org assign permset \
+  --target-org lakeflow-project \
+  --name Renewal_Risk_Data_Load
+
+
+Output :- 
+
+
+Atharva Deshmukh@LAPTOP-MPSVJ6V8 MINGW64 ~/Desktop/Data/Projects_data/salesforce-renewal-risk-dbx-pipeline (dev)
+$ sf org assign permset \
+  --target-org lakeflow-project \
+  --name Renewal_Risk_Data_Load
+Permsets Assigned
+┌─────────────────────────────────────────────────┬───────────────────────────┐
+│ Username                                        │ Permission Set Assignment │
+├─────────────────────────────────────────────────┼───────────────────────────┤
+│ atharvadeshmukh8012.47540acdc201@agentforce.com │ Renewal_Risk_Data_Load    │
+└─────────────────────────────────────────────────┴───────────────────────────┘
+
+
+Validate that the Account custom field metadata exists to test it whether it is working or not 
+
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --use-tooling-api --query "SELECT DeveloperName, TableEnumOrId FROM CustomField WHERE TableEnumOrId = 'Account' AND DeveloperName IN ('ARR', 'Customer_Segment', 'Renewal_Date')"
+┌──────────────────┬───────────────┐
+│ DEVELOPERNAME    │ TABLEENUMORID │
+├──────────────────┼───────────────┤
+│ ARR              │ Account       │
+│ Customer_Segment │ Account       │
+│ Renewal_Date     │ Account       │
+└──────────────────┴───────────────┘
+
+Total number of records retrieved: 3.
+Querying Data... done
+
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT QualifiedApiName FROM FieldDefinition WHERE EntityDefinition.QualifiedApiName = 'Account' AND QualifiedApiName IN ('ARR__c', 'Customer_Segment__c', 'Renewal_Date__c')"
+┌─────────────────────┐
+│ QUALIFIEDAPINAME    │
+├─────────────────────┤
+│ ARR__c              │
+│ Customer_Segment__c │
+│ Renewal_Date__c     │
+└─────────────────────┘
+
+Total number of records retrieved: 3.
+Querying Data... done
+
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT QualifiedApiName FROM EntityDefinition WHERE QualifiedApiName = 'Product_Usage__c'"
+┌──────────────────┐
+│ QUALIFIEDAPINAME │
+├──────────────────┤
+│ Product_Usage__c │
+└──────────────────┘
+
+Total number of records retrieved: 1.
+Querying Data... done
+
+
+Now Next Step is 
+
+7. Generate Bulk Load Files
+The repository already contains generated data, but you can regenerate it:
+
+
+> python3 src/generate_project_data.py
+
+
+Generated files:
+
+data/salesforce-bulk/load/Account.csv
+data/salesforce-bulk/load/Product_Usage__c.csv
+data/salesforce-bulk/source/Contact.source.csv
+data/salesforce-bulk/source/Opportunity.source.csv
+data/salesforce-bulk/source/Case.source.csv
+
+
+Next Step This is where we are going to Bulk Load this data 
+
+
+8. Bulk Load Account
+Load Account first:
+
+sf data import bulk \
+  --target-org lakeflow-project \
+  --sobject Account \
+  --file data/salesforce-bulk/load/Account.csv \
+  --line-ending CRLF \
+  --wait 10
+
+
+Note :- 
+
+In a SalesForce 
+
+For Example :- There is a Customers Who has taken your Product the Every first object that will be created is a Accounts Object so for that particular Customer one Object will be created which will simply acts as the primary key which will be created automatically...
+
+For Account.csv we have did this ----
+
+
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data import bulk --target-org lakeflow-project --sobject Account --file data/salesforce-bulk/load/Account.csv --line-ending CRLF --wait 10
+
+ ───────────────── Importing data ─────────────────
+ ✔Creating ingest job 2.91s
+ ✔Processing the job 27.35s
+   ▸ Processed records: 60
+   ▸ Successful records: 60
+   ▸ Failed records: 0
+
+ Status: JobComplete
+ Job Id:
+ 750gK00000tweqEQAQ (https://orgfarm-2fc51dca48-dev-ed.develop.my.salesforce.com/lightning/setup/AsyncApiJobStatus/page?addres
+ s=%2F750gK00000tweqEQAQ)
+ Elapsed Time: 30.27s
+
+
+To Validate the following Records that are being inserted or not....
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT count() FROM Account WHERE AccountNumber LIKE 'RR-%'"
+
+Total number of records retrieved: 60.
+Querying Data... done 
+
+
+To verify and see the Data in Salesforce UI
+
+You can select My Accounts and see the whole data that is being inserted....
+
+
+
+So Now running this Salesforce Query so that I should have that Data impiorted 
+
+9. Export Salesforce Account ID Map
+After Account bulk import, export the generated Salesforce IDs:
+
+sf data query \
+  --target-org lakeflow-project \
+  --result-format csv \
+  --query "SELECT Id, AccountNumber FROM Account WHERE AccountNumber LIKE 'RR-%'" \
+  > data/salesforce-bulk/account_id_map.csv
+
+
+Output 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --result-format csv --query "SELECT Id, AccountNumber FROM Account WHERE AccountNumber LIKE 'RR-%'" > data/salesforce-bulk/account_id_map.csv
+Querying Data... done
+
+
+so in a file account_id_map.csv like this data genrated Automatically generated id and record id 
+
+Id,AccountNumber
+001gK000027K8vdQAC,RR-0001
+001gK000027K8veQAC,RR-0002
+001gK000027K8vfQAC,RR-0003
+001gK000027K8vgQAC,RR-0004
+001gK000027K8vhQAC,RR-0005
+001gK000027K8viQAC,RR-0006
+001gK000027K8vjQAC,RR-0007
+001gK000027K8vkQAC,RR-0008
+001gK000027K8vlQAC,RR-0009
+001gK000027K8vmQAC,RR-0010
+001gK000027K8vnQAC,RR-0011
+001gK000027K8voQAC,RR-0012
+001gK000027K8vpQAC,RR-0013
+001gK000027K8vqQAC,RR-0014
+001gK000027K8vrQAC,RR-0015
+001gK000027K8vsQAC,RR-0016
+001gK000027K8vtQAC,RR-0017
+001gK000027K8vuQAC,RR-0018
+001gK000027K8vvQAC,RR-0019
+001gK000027K8vwQAC,RR-0020
+001gK000027K8vxQAC,RR-0021
+001gK000027K8vyQAC,RR-0022
+001gK000027K8vzQAC,RR-0023
+001gK000027K8w0QAC,RR-0024
+001gK000027K8w1QAC,RR-0025
+001gK000027K8w2QAC,RR-0026
+001gK000027K8w3QAC,RR-0027
+001gK000027K8w4QAC,RR-0028
+001gK000027K8w5QAC,RR-0029
+001gK000027K8w6QAC,RR-0030
+001gK000027K8w7QAC,RR-0031
+001gK000027K8w8QAC,RR-0032
+001gK000027K8w9QAC,RR-0033
+001gK000027K8wAQAS,RR-0034
+001gK000027K8wBQAS,RR-0035
+001gK000027K8wCQAS,RR-0036
+001gK000027K8wDQAS,RR-0037
+001gK000027K8wEQAS,RR-0038
+001gK000027K8wFQAS,RR-0039
+001gK000027K8wGQAS,RR-0040
+001gK000027K8wHQAS,RR-0041
+001gK000027K8wIQAS,RR-0042
+001gK000027K8wJQAS,RR-0043
+001gK000027K8wKQAS,RR-0044
+001gK000027K8wLQAS,RR-0045
+001gK000027K8wMQAS,RR-0046
+001gK000027K8wNQAS,RR-0047
+001gK000027K8wOQAS,RR-0048
+001gK000027K8wPQAS,RR-0049
+001gK000027K8wQQAS,RR-0050
+001gK000027K8wRQAS,RR-0051
+001gK000027K8wSQAS,RR-0052
+001gK000027K8wTQAS,RR-0053
+001gK000027K8wUQAS,RR-0054
+001gK000027K8wVQAS,RR-0055
+001gK000027K8wWQAS,RR-0056
+001gK000027K8wXQAS,RR-0057
+001gK000027K8wYQAS,RR-0058
+001gK000027K8wZQAS,RR-0059
+001gK000027K8waQAC,RR-0060
+
+
+
+Next Step 
+
+Prepare Child Bulk Files using this commands the child files will get created 
+
+
+> python3 src/prepare_child_bulk_files.py
+
+if it dosnot run use this command 
+
+> python src/prepare_child_bulk_files.py
+
+
+This creates:
+
+data/salesforce-bulk/load/Contact.csv
+data/salesforce-bulk/load/Opportunity.csv
+data/salesforce-bulk/load/Case.csv
+
+Each generated child file contains the real Salesforce AccountId.
+
+
+Next Step Now do the Bulk Load Contact
+
+11. Bulk Load Contact
+
+sf data import bulk \
+  --target-org lakeflow-project \
+  --sobject Contact \
+  --file data/salesforce-bulk/load/Contact.csv \
+  --line-ending CRLF \
+  --wait 10
+
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data import bulk --target-org lakeflow-project --sobject Contact --file data/salesforce-bulk/load/Contact.csv --line-ending CRLF --wait 10
+
+ ✔Creating ingest job 2.69s
+ ✔Processing the job 54.09s
+   ▸ Processed records: 131
+   ▸ Successful records: 131
+   ▸ Failed records: 0
+
+ Status: JobComplete
+ Job Id:
+ 750gK00000txJOjQAM (https://orgfarm-2fc51dca48-dev-ed.develop.my.salesforce.com/lightning/setup/AsyncApiJobStatus/page?addres
+ s=%2F750gK00000txJOjQAM)
+ Elapsed Time: 56.80s
+
+
+ 12. Bulk Load Opportunity
+sf data import bulk \
+  --target-org lakeflow-project \
+  --sobject Opportunity \
+  --file data/salesforce-bulk/load/Opportunity.csv \
+  --line-ending CRLF \
+  --wait 10
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data import bulk --target-org lakeflow-project --sobject Opportunity --file data/salesforce-bulk/load/Opportunity.csv --line-ending CRLF --wait 10
+
+ ───────────────── Importing data ─────────────────
+ ✔Creating ingest job 2.75s
+ ✔Processing the job 31.56s
+   ▸ Processed records: 105
+   ▸ Successful records: 105
+   ▸ Failed records: 0
+
+ Status: JobComplete
+ Job Id:
+ 750gK00000txGcAQAU (https://orgfarm-2fc51dca48-dev-ed.develop.my.salesforce.com/lightning/setup/AsyncApiJobStatus/page?addres
+ s=%2F750gK00000txGcAQAU)
+ Elapsed Time: 34.33s
+
+
+ 13. Bulk Case Data
+
+ sf data import bulk --target-org lakeflow-project --sobject Case --file data/salesforce-bulk/load/Case.csv --line-ending CRLF --wait 10
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data import bulk --target-org lakeflow-project --sobject Case --file data/salesforce-bulk/load/Case.csv --line-ending CRLF --wait 10
+
+ ───────────────── Importing data ─────────────────
+ ✔Creating ingest job 2.47s
+ ✔Processing the job 36.33s
+   ▸ Processed records: 170
+   ▸ Successful records: 170
+   ▸ Failed records: 0
+
+ Status: JobComplete
+ Job Id:
+ 750gK00000twEv3QAE (https://orgfarm-2fc51dca48-dev-ed.develop.my.salesforce.com/lightning/setup/AsyncApiJobStatus/page?addres
+ s=%2F750gK00000twEv3QAE)
+ Elapsed Time: 38.81s
+
+
+14. Bulk Load Product Usage
+
+sf data import bulk \
+  --target-org lakeflow-project \
+  --sobject Product_Usage__c \
+  --file data/salesforce-bulk/load/Product_Usage__c.csv \
+  --line-ending CRLF \
+  --wait 10
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data import bulk --target-org lakeflow-project --sobject Product_Usage__c --file data/salesforce-bulk/load/Product_Usage__c.csv --line-ending CRLF --wait 10
+
+ ✔Creating ingest job 2.63s
+ ✔Processing the job 12.22s
+   ▸ Processed records: 1800
+   ▸ Successful records: 1800
+   ▸ Failed records: 0
+
+ Status: JobComplete
+ Job Id:
+ 750gK00000txLdRQAU (https://orgfarm-2fc51dca48-dev-ed.develop.my.salesforce.com/lightning/setup/AsyncApiJobStatus/page?addres
+ s=%2F750gK00000txLdRQAU)
+ Elapsed Time: 14.86s
+
+
+
+15. Validate Salesforce Data
+
+
+> sf data query --target-org lakeflow-project --query "SELECT count() FROM Account WHERE AccountNumber LIKE 'RR-%'"
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT count() FROM Account WHERE AccountNumber LIKE 'RR-%'"
+
+Total number of records retrieved: 60.
+Querying Data... done
+
+
+
+
+> sf data query --target-org lakeflow-project --query "SELECT count() FROM Contact WHERE Account.AccountNumber LIKE 'RR-%'"
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT count() FROM Contact WHERE Account.AccountNumber LIKE 'RR-%'"
+
+Total number of records retrieved: 131.
+Querying Data... done
+
+
+
+
+> sf data query --target-org lakeflow-project --query "SELECT count() FROM Opportunity WHERE Account.AccountNumber LIKE 'RR-%'"
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT count() FROM Opportunity WHERE Account.AccountNumber LIKE 'RR-%'"
+
+Total number of records retrieved: 105.
+Querying Data... done
+
+
+
+> sf data query --target-org lakeflow-project --query "SELECT count() FROM Case WHERE Account.AccountNumber LIKE 'RR-%'"
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT count() FROM Case WHERE Account.AccountNumber LIKE 'RR-%'"
+
+Total number of records retrieved: 170.
+Querying Data... done
+
+
+
+
+> sf data query --target-org lakeflow-project --query "SELECT count() FROM Product_Usage__c WHERE Account_Number__c LIKE 'RR-%'"
+
+
+Output :- 
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT count() FROM Product_Usage__c WHERE Account_Number__c LIKE 'RR-%'"
+
+Total number of records retrieved: 1800.
+Querying Data... done
+
+
+Next Step 
+
+Spot-check source records:
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT Id, Name, AccountNumber, ARR__c, Customer_Segment__c, Renewal_Date__c FROM Account WHERE AccountNumber LIKE 'RR-%' LIMIT 5"
+┌────────────────────┬──────────────────────┬───────────────┬─────────┬─────────────────────┬─────────────────┐
+│ ID                 │ NAME                 │ ACCOUNTNUMBER │ ARR__C  │ CUSTOMER_SEGMENT__C │ RENEWAL_DATE__C │
+├────────────────────┼──────────────────────┼───────────────┼─────────┼─────────────────────┼─────────────────┤
+│ 001gK000027K8vdQAC │ Acme Analytics       │ RR-0001       │ 1400000 │ Enterprise          │ 2026-11-14      │
+│ 001gK000027K8veQAC │ Burlington Analytics │ RR-0002       │ 120000  │ Commercial          │ 2026-11-14      │
+│ 001gK000027K8vfQAC │ CloudNova Analytics  │ RR-0003       │ 900000  │ Enterprise          │ 2026-10-05      │
+│ 001gK000027K8vgQAC │ DeltaPay Analytics   │ RR-0004       │ 75000   │ Commercial          │ 2027-01-11      │
+│ 001gK000027K8vhQAC │ Evergreen Analytics  │ RR-0005       │ 180000  │ Commercial          │ 2026-10-05      │
+└────────────────────┴──────────────────────┴───────────────┴─────────┴─────────────────────┴─────────────────┘
+
+Total number of records retrieved: 5.
+Querying Data... done
+
+
+(.venv) C:\Users\Atharva Deshmukh\Desktop\Data\Projects_data\salesforce-renewal-risk-dbx-pipeline>sf data query --target-org lakeflow-project --query "SELECT Name, Account_Number__c, Usage_Date__c, Active_Users__c FROM Product_Usage__c LIMIT 5"
+┌────────────────────┬───────────────────┬───────────────┬─────────────────┐
+│ NAME               │ ACCOUNT_NUMBER__C │ USAGE_DATE__C │ ACTIVE_USERS__C │
+├────────────────────┼───────────────────┼───────────────┼─────────────────┤
+│ RR-0001-2026-08-05 │ RR-0001           │ 2026-08-05    │ 178             │
+│ RR-0001-2026-08-06 │ RR-0001           │ 2026-08-06    │ 132             │
+│ RR-0001-2026-08-07 │ RR-0001           │ 2026-08-07    │ 191             │
+│ RR-0001-2026-08-08 │ RR-0001           │ 2026-08-08    │ 198             │
+│ RR-0001-2026-08-09 │ RR-0001           │ 2026-08-09    │ 105             │
+└────────────────────┴───────────────────┴───────────────┴─────────────────┘
+
+Total number of records retrieved: 5.
+Querying Data... done
+
+
+Next Step now we are over with the Salesforce Related part.....
+
+
+( Important)
+Lakeflow Connect 
+
+
+It is a Databricks service used to ingest data from external sources into Databricks Lakehouse with managed, automated data pipelines.
+In simple words
+It connects external systems (like Salesforce, databases, and SaaS applications) to Databricks and brings their data into your Lakehouse.
+
+
+
+Next Step 
+
+> Connection of Lakeflow with the Salesforces 
+
+
+Provided in a Docs 
+
+
+What is Databricks Asset Bundles (DAB)?
+Databricks Asset Bundles are used to define, package, validate, deploy, and manage Databricks resources across different environments such as Development, Testing, and Production.
+
+In simple words, DAB helps automate the deployment of your Databricks project.
+
+
+
+What is YAML (YML)?
+YAML stands for YAML Ain't Markup Language.
+
+It is a human-readable data serialization format used to store configuration settings and define structured data.
+
+In simple words, YAML is used to configure applications, pipelines, deployments, and workflows.
+
+
+
+Unity Catalog 
+
+> Catalog in Databricks is the top-level container in Unity Catalog used to organize and manage schemas, tables, views, and other data assets.
+
+
+Delta Lake is an open-source storage framework that provides ACID transactions, schema enforcement, time travel, and reliable data management for data lakes.
+
+
+Data Lake is a centralized storage system that stores large amounts of raw and processed data in different formats, such as CSV, JSON, Parquet, images, and logs.
+
+
+Delta Tables are tables stored in Delta Lake format that support reliable data storage, updates, deletes, and transactions.
+
+In simple words, Delta Tables store data in Parquet files along with a transaction log that tracks changes and maintains consistency.
+
+
+Next Step 
+
+environment_bootstrap_job.yml
+
+# Decoupled environment bootstrap job.
+#
+# Run this job once per Databricks environment before running Salesforce
+# ingestion or the Designer visual data prep. The SQL is idempotent, so reruns
+# are safe when validating a fresh workspace or repairing missing schemas.
+
+resources:
+  jobs:
+    job_renewal_risk_environment_bootstrap:
+      name: job_renewal_risk_environment_bootstrap_${bundle.target}
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: create_catalog_and_schemas
+          sql_task:
+            file:
+              path: ../setup/00_create_catalog_and_schemas.sql
+            warehouse_id: ${var.sql_warehouse_id}
+
+
+
+A Bootstrap Job in Databricks is an initialization job that prepares the required infrastructure, catalogs, schemas, and other dependencies before executing the main data engineering pipelines.
+
+
+Remember: Bootstrap Job = Environment Setup + Catalog Creation + Schema Creation + Pipeline Readiness.
+
+
+Next Step Open the SQL warehouse in a Databricks
+
+
+
+Next Step 
+
+salesforce_ingestion_pipeline.yml 
+
+Basically used for the  Data Injection Part 
+
+
+# Lakeflow Connect managed ingestion pipeline definition.
+#
+# Deploy this resource through the GitHub Actions bundle workflow. After
+# deployment, open it in Jobs & Pipelines to review and run the Lakeflow Connect
+# Salesforce ingestion.
+
+resources:
+  pipelines:
+    lfc_salesforce_ingestion:
+      name: lfc_salesforce_ingestion_${bundle.target}
+      serverless: true
+      continuous: false
+      # Salesforce incremental ingestion is managed by Lakeflow Connect. The
+      # first pipeline run loads the selected objects, and later runs use
+      # Salesforce cursor columns such as SystemModstamp or LastModifiedDate
+      # when those columns are available on the source object.
+      # Required by Lakeflow Connect direct publishing mode. Table-level
+      # destination settings do not replace the pipeline-level defaults.
+      catalog: ${var.catalog}
+      schema: ${var.raw_schema}
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${var.event_schema}
+        name: ${var.salesforce_ingestion_event_log}
+      ingestion_definition:
+        connection_name: ${var.salesforce_connection}
+        objects:
+          - table:
+              source_schema: objects
+              source_table: Account
+              destination_catalog: ${var.catalog}
+              destination_schema: ${var.raw_schema}
+              destination_table: Account
+          - table:
+              source_schema: objects
+              source_table: Contact
+              destination_catalog: ${var.catalog}
+              destination_schema: ${var.raw_schema}
+              destination_table: Contact
+          - table:
+              source_schema: objects
+              source_table: Opportunity
+              destination_catalog: ${var.catalog}
+              destination_schema: ${var.raw_schema}
+              destination_table: Opportunity
+          - table:
+              source_schema: objects
+              source_table: Case
+              destination_catalog: ${var.catalog}
+              destination_schema: ${var.raw_schema}
+              destination_table: Case
+          - table:
+              source_schema: objects
+              source_table: Product_Usage__c
+              destination_catalog: ${var.catalog}
+              destination_schema: ${var.raw_schema}
+              destination_table: Product_Usage__c
+
+
+
+
+
+Salesforce Credentails
+
+Username :-  atharvadeshmukh8012.47540acdc201@agentforce.com
+
+Password :- Atharva9860866
